@@ -1,0 +1,144 @@
+:root {
+  color-scheme: dark;
+  --bg: #0D0E12;
+  --panel: #16181F;
+  --panel-2: #11131A;
+  --panel-3: #0F1117;
+  --border: #262A33;
+  --border-strong: #323844;
+  --text: #F4F6FA;
+  --muted: #8A8F98;
+  --muted-2: #636A75;
+  --green: #3DDC84;
+  --green-ink: #021008;
+  --danger: #F55F67;
+  --warning: #E7B75F;
+  --radius: 6px;
+  --mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  border: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.icon-mark {
+  width: 28px;
+  height: 28px;
+  display: inline-block;
+  object-fit: contain;
+}
+
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  letter-spacing: -0.03em;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.green-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--green);
+  display: inline-block;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color .12s ease, background-color .12s ease, transform .12s ease;
+}
+
+.button:hover {
+  border-color: var(--border-strong);
+  background: #181B23;
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
+.button.primary {
+  background: var(--green);
+  color: var(--green-ink);
+  border-color: var(--green);
+  font-weight: 700;
+}
+
+.button.primary:hover {
+  background: #45EA90;
+}
+
+.button.ghost {
+  background: transparent;
+}
+
+.button.dashed {
+  border-style: dashed;
+}
+
+kbd {
+  color: var(--muted);
+  border: 1px solid var(--border);
+  background: #101219;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}

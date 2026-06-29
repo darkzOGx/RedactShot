@@ -1,0 +1,240 @@
+@import url("./tokens.css");
+
+body {
+  width: 420px;
+  min-height: 540px;
+  overflow: hidden;
+}
+
+.popup-shell {
+  width: 420px;
+  min-height: 540px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+
+/* ── Header ── */
+
+.popup-header {
+  height: 78px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+}
+
+.logo-frame {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel-3);
+  flex-shrink: 0;
+}
+
+.logo-frame .icon-mark {
+  width: 30px;
+  height: 30px;
+}
+
+.brand-name {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: var(--text);
+}
+
+/* ── Main ── */
+
+.popup-main {
+  padding: 24px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ── Action Cards ── */
+
+.capture-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.action-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  height: 170px;
+  border-radius: 14px;
+  padding: 20px 12px 18px;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+
+.action-card:active {
+  transform: translateY(1px);
+}
+
+.action-card .action-icon {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+}
+
+.action-card .action-label {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+/* Capture Tab card — green */
+.action-capture {
+  background: var(--green);
+  border: 2px solid var(--green);
+  color: var(--green-ink);
+  box-shadow: 0 0 24px rgba(61, 220, 132, 0.18), inset 0 1px 0 rgba(255,255,255,0.12);
+}
+
+.action-capture:hover {
+  background: #45ea90;
+  box-shadow: 0 0 32px rgba(61, 220, 132, 0.28), inset 0 1px 0 rgba(255,255,255,0.12);
+}
+
+.action-capture .action-label {
+  font-size: 18px;
+}
+
+/* Snip Region card — dark */
+.action-snip {
+  background: var(--panel);
+  border: 1.5px solid var(--border-strong);
+  color: var(--muted);
+}
+
+.action-snip:hover {
+  border-color: var(--muted-2);
+  background: #181b24;
+}
+
+.action-snip .action-label {
+  color: var(--text);
+  font-size: 17px;
+}
+
+/* ── Shortcut Rows ── */
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.shortcut-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--green);
+  flex-shrink: 0;
+}
+
+.shortcut-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  letter-spacing: -0.02em;
+}
+
+.shortcut-sep {
+  flex: 1;
+  border-bottom: 1px dotted var(--border-strong);
+  height: 50%;
+  min-width: 20px;
+}
+
+.shortcut-row kbd {
+  color: var(--green);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+/* ── Status ── */
+
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: -0.01em;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted-2);
+  flex-shrink: 0;
+}
+
+.status.ready {
+  color: var(--green);
+}
+
+.status.ready .status-dot {
+  background: var(--green);
+}
+
+.status.error {
+  color: var(--danger);
+}
+
+.status.error .status-dot {
+  background: var(--danger);
+}
+
+/* ── Footer ── */
+
+.popup-footer {
+  min-height: 68px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 20px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
+.footer-shield {
+  width: 22px;
+  height: 22px;
+  color: var(--green);
+  flex-shrink: 0;
+  opacity: 0.7;
+}

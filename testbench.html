@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RedactShot Test Page — Mock Sensitive Data</title>
+<style>
+  :root {
+    --ink: #1a1d24;
+    --paper: #fbfaf7;
+    --rule: #d9d4c8;
+    --accent: #c2410c;
+    --muted: #6b7280;
+    --chip: #f0ede5;
+    --flag: #b91c1c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  header {
+    border-bottom: 2px solid var(--ink);
+    padding: 28px 40px 20px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 22px;
+    letter-spacing: -0.5px;
+  }
+  header p {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .regen {
+    margin-top: 14px;
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    padding: 8px 16px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+  }
+  .regen:hover { background: var(--accent); }
+  .regen:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 32px 40px 80px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 28px;
+  }
+  section {
+    border: 1px solid var(--rule);
+    background: #fff;
+  }
+  section h2 {
+    margin: 0;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--rule);
+    background: var(--chip);
+  }
+  .body { padding: 18px; }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 5px 0;
+    border-bottom: 1px dashed #eee;
+  }
+  .row:last-child { border-bottom: none; }
+  .label { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .val { text-align: right; word-break: break-all; }
+  .full { grid-column: 1 / -1; }
+  .prose { line-height: 1.8; }
+  .tag {
+    display: inline-block;
+    background: var(--flag);
+    color: #fff;
+    font-size: 9px;
+    padding: 1px 6px;
+    border-radius: 2px;
+    vertical-align: middle;
+    margin-left: 6px;
+    letter-spacing: 0.5px;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th, td {
+    text-align: left;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--rule);
+    font-size: 12px;
+  }
+  th { color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: 1px; }
+  td.num { text-align: right; }
+  .mono-block {
+    background: #f7f5f0;
+    border: 1px solid var(--rule);
+    padding: 14px;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    line-height: 1.7;
+  }
+  @media (max-width: 760px) {
+    main { grid-template-columns: 1fr; padding: 20px; }
+    header { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>RedactShot Test Bench</h1>
+  <p>Randomized mock PII for redaction testing. All data is synthetic. Reload or regenerate for a fresh set.</p>
+  <button class="regen" id="regen">Regenerate data</button>
+</header>
+
+<main>
+  <section>
+    <h2>Personal Identity</h2>
+    <div class="body" id="identity"></div>
+  </section>
+
+  <section>
+    <h2>Government IDs</h2>
+    <div class="body" id="govids"></div>
+  </section>
+
+  <section>
+    <h2>Financial</h2>
+    <div class="body" id="financial"></div>
+  </section>
+
+  <section>
+    <h2>Credentials &amp; Keys</h2>
+    <div class="body" id="creds"></div>
+  </section>
+
+  <section class="full">
+    <h2>Employee Records</h2>
+    <div class="body">
+      <table id="employees">
+        <thead>
+          <tr><th>Name</th><th>SSN</th><th>Email</th><th>Phone</th><th>Salary</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="full">
+    <h2>Support Ticket Transcript</h2>
+    <div class="body">
+      <p class="prose" id="transcript"></p>
+    </div>
+  </section>
+
+  <section class="full">
+    <h2>Raw Log Dump</h2>
+    <div class="body">
+      <div class="mono-block" id="logdump"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const rint = (n) => Math.floor(Math.random() * n);
+const pick = (a) => a[rint(a.length)];
+const digits = (n) => Array.from({length: n}, () => rint(10)).join('');
+const hex = (n) => Array.from({length: n}, () => '0123456789abcdef'[rint(16)]).join('');
+const pad = (n, len) => String(n).padStart(len, '0');
+
+const firsts = ['Marcus','Elena','Priya','Diego','Aisha','Liam','Yuki','Omar','Sofia','Noah','Fatima','Caleb','Mei','Raj','Ingrid','Tobias','Lucia','Kenji','Amara','Felix'];
+const lasts = ['Reyes','Kovac','Sharma','Okafor','Nguyen','Bauer','Tanaka','Khalil','Romano','Bergstrom','Adeyemi','Castillo','Lindqvist','Patel','Sato','Moreau','Volkov','Mbeki','Hassan','Park'];
+const domains = ['protonmail.com','gmail.com','outlook.com','fastmail.io','acme-corp.net','zentech.io'];
+const streets = ['Birchwood Ln','Hollis St','Marigold Ave','Cedar Hollow Rd','Tanager Way','Quincy Blvd','Sutter Terrace','Elm Ridge Dr'];
+const cities = [['Austin','TX','787'],['Portland','OR','972'],['Boulder','CO','803'],['Raleigh','NC','276'],['Madison','WI','537'],['Tucson','AZ','857']];
+const cardTypes = [['Visa','4'],['Mastercard','5'],['Amex','3']];
+const banks = ['First Meridian','Cascade Federal','Harborstone','Union Crest','Sterling Mutual'];
+
+function name() { return pick(firsts) + ' ' + pick(lasts); }
+function email(nm) {
+  const base = nm.toLowerCase().replace(' ', pick(['.','_','']));
+  return base + rint(99) + '@' + pick(domains);
+}
+function phone(area) { return '(' + (area || pick(cities)[2]) + ') ' + digits(3) + '-' + digits(4); }
+function ssn() { return pad(rint(900)+100,3) + '-' + digits(2) + '-' + digits(4); }
+function card() {
+  const [type, lead] = pick(cardTypes);
+  const len = type === 'Amex' ? 15 : 16;
+  const num = lead + digits(len-1);
+  const grp = type === 'Amex'
+    ? num.replace(/(\d{4})(\d{6})(\d{5})/, '$1 $2 $3')
+    : num.replace(/(\d{4})(?=\d)/g, '$1 ');
+  return { type, num: grp.trim(), cvv: digits(type === 'Amex' ? 4 : 3), exp: pad(rint(12)+1,2) + '/' + (27 + rint(5)) };
+}
+function ipv4() { return [rint(223)+1, rint(256), rint(256), rint(254)+1].join('.'); }
+function macaddr() { return Array.from({length:6}, () => pad(rint(256).toString(16),2)).join(':'); }
+function dob() { return pad(rint(12)+1,2) + '/' + pad(rint(28)+1,2) + '/' + (1960 + rint(45)); }
+function plate() { return String.fromCharCode(65+rint(26)) + String.fromCharCode(65+rint(26)) + String.fromCharCode(65+rint(26)) + '-' + digits(4); }
+
+function r(label, val, flag) {
+  return `<div class="row"><span class="label">${label}${flag ? '<span class="tag">'+flag+'</span>' : ''}</span><span class="val">${val}</span></div>`;
+}
+
+function build() {
+  const nm = name();
+  const [city, st, area] = pick(cities);
+  const addr = (rint(8999)+1000) + ' ' + pick(streets);
+  const c = card();
+  const bankAcct = digits(rint(3)+9);
+  const routing = digits(9);
+
+  document.getElementById('identity').innerHTML =
+    r('Full name', nm) +
+    r('Date of birth', dob(), 'DOB') +
+    r('Email', email(nm)) +
+    r('Phone', phone(area)) +
+    r('Address', `${addr}, ${city}, ${st} ${digits(5)}`) +
+    r('License plate', plate());
+
+  document.getElementById('govids').innerHTML =
+    r('SSN', ssn(), 'SSN') +
+    r('Passport No.', String.fromCharCode(65+rint(26)) + digits(8), 'PASSPORT') +
+    r("Driver's license", st + digits(7), 'DL') +
+    r('Tax ID (EIN)', digits(2) + '-' + digits(7)) +
+    r('Medicare ID', digits(4) + '-' + String.fromCharCode(65+rint(26)) + String.fromCharCode(65+rint(26)) + digits(2));
+
+  document.getElementById('financial').innerHTML =
+    r(c.type + ' card', c.num, 'CARD') +
+    r('Expiry / CVV', c.exp + '  •  ' + c.cvv, 'CVV') +
+    r('Bank', pick(banks)) +
+    r('Account No.', bankAcct, 'ACCT') +
+    r('Routing No.', routing) +
+    r('IBAN', 'US' + digits(2) + ' ' + digits(4) + ' ' + digits(4) + ' ' + digits(4));
+
+  document.getElementById('creds').innerHTML =
+    r('API key', 'sk_live_' + hex(32), 'SECRET') +
+    r('AWS access key', 'AKIA' + Array.from({length:16}, () => '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'[rint(36)]).join('')) +
+    r('Bearer token', hex(40), 'TOKEN') +
+    r('Password', pick(['Tr0ub4dor&','hunter2!Xz','P@ssw0rd_'+rint(999),'qwK#'+hex(6)]), 'PASSWORD') +
+    r('SSH fingerprint', 'SHA256:' + hex(43).slice(0,43));
+
+  // Employee table
+  const tbody = document.querySelector('#employees tbody');
+  tbody.innerHTML = '';
+  for (let i = 0; i < 6; i++) {
+    const en = name();
+    tbody.innerHTML += `<tr>
+      <td>${en}</td>
+      <td>${ssn()}</td>
+      <td>${email(en)}</td>
+      <td>${phone()}</td>
+      <td class="num">$${(60000 + rint(140000)).toLocaleString()}</td>
+    </tr>`;
+  }
+
+  // Transcript
+  const cust = name();
+  document.getElementById('transcript').innerHTML =
+    `<strong>Customer (${cust}):</strong> Hi, I can't log in. My account email is ${email(cust)} and my phone on file is ${phone()}. ` +
+    `<br><br><strong>Agent:</strong> Thanks. Can you verify the last 4 of your SSN and your DOB? ` +
+    `<br><br><strong>Customer:</strong> Sure, SSN ends in ${digits(4)}, DOB is ${dob()}. The card I was charged on ends in ${digits(4)}. ` +
+    `<br><br><strong>Agent:</strong> Got it. I see a charge to your ${pick(banks)} account ${digits(10)}. I'll reset things. A temp password ${'tmp' + hex(8)} was sent to ${email(cust)}.`;
+
+  // Log dump
+  const lines = [];
+  for (let i = 0; i < 7; i++) {
+    const ts = `2026-${pad(rint(12)+1,2)}-${pad(rint(28)+1,2)} ${pad(rint(24),2)}:${pad(rint(60),2)}:${pad(rint(60),2)}`;
+    const u = name().toLowerCase().replace(' ','.');
+    lines.push(`[${ts}] INFO  user=${u}@internal ip=${ipv4()} mac=${macaddr()} session=${hex(16)} action=${pick(['login','export','wire_transfer','view_pii','download'])} token=${hex(24)}`);
+  }
+  document.getElementById('logdump').textContent = lines.join('\n');
+}
+
+document.getElementById('regen').addEventListener('click', build);
+build();
+</script>
+</body>
+</html>

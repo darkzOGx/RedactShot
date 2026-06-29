@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RedactShot Options</title>
+    <link rel="stylesheet" href="styles/options.css">
+  </head>
+  <body>
+    <header class="options-header">
+      <div class="brand-row">
+        <img class="icon-mark" src="assets/icons/icon-48.png" alt="" aria-hidden="true">
+        <div class="brand-name">RedactShot</div>
+      </div>
+      <div class="options-label" aria-label="Options page">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" stroke="currentColor" stroke-width="1.5"/><path d="M20 13.5v-3l-2.1-.35a6.45 6.45 0 0 0-.67-1.62l1.24-1.75-2.12-2.12-1.75 1.24c-.5-.29-1.04-.52-1.62-.67L12.5 3h-3l-.35 2.1c-.58.16-1.12.38-1.62.67L5.78 4.53 3.66 6.65 4.9 8.4c-.29.5-.52 1.04-.67 1.62L2 10.5v3l2.23.35c.15.58.38 1.12.67 1.62l-1.24 1.75 2.12 2.12 1.75-1.24c.5.29 1.04.52 1.62.67l.35 2.23h3l.35-2.23c.58-.15 1.12-.38 1.62-.67l1.75 1.24 2.12-2.12-1.24-1.75c.29-.5.52-1.04.67-1.62L20 13.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        Options
+      </div>
+    </header>
+    <main class="options-page">
+      <section class="panel settings-section" aria-labelledby="style-title">
+        <h2 id="style-title">1. Redaction Style</h2>
+        <p>Choose how sensitive content will be redacted.</p>
+        <div class="segment-row" role="radiogroup" aria-label="Redaction style">
+          <button class="segment" data-style="pixelate" type="button" role="radio">
+            <span class="segment-left"><span class="segment-icon" aria-hidden="true">▦</span><span>Pixelate</span></span><span class="radio-dot"></span>
+          </button>
+          <button class="segment" data-style="solid" type="button" role="radio">
+            <span class="segment-left"><span class="segment-icon" aria-hidden="true">■</span><span>Solid Fill</span></span><span class="radio-dot"></span>
+          </button>
+          <button class="segment" data-style="blur" type="button" role="radio">
+            <span class="segment-left"><span class="segment-icon" aria-hidden="true">░</span><span>Blur</span></span><span class="radio-dot"></span>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel settings-section" aria-labelledby="categories-title">
+        <h2 id="categories-title">2. Detection Categories</h2>
+        <p>Choose what RedactShot scans for automatically.</p>
+        <div id="categoryList" class="category-list"></div>
+      </section>
+
+      <section class="panel settings-section" aria-labelledby="action-title">
+        <h2 id="action-title">3. Default Action After Capture</h2>
+        <p>Choose what happens after a screenshot is captured.</p>
+        <div id="actionSelect" class="action-select" role="radiogroup" aria-label="Default action after capture"></div>
+      </section>
+
+      <section class="panel privacy-card" aria-labelledby="privacy-title">
+        <svg class="privacy-shield" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 5 5.8v5.3c0 4.5 2.9 8.2 7 9.9 4.1-1.7 7-5.4 7-9.9V5.8L12 3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        <div>
+          <h2 id="privacy-title">Privacy First</h2>
+          <strong>All processing happens on-device.</strong>
+          <p>Your screenshots never leave your browser unless you explicitly share or download an image.</p>
+        </div>
+      </section>
+      <div id="saveState" class="save-state" role="status" aria-live="polite"></div>
+    </main>
+    <script type="module" src="src/options.js"></script>
+  </body>
+</html>

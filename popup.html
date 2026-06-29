@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RedactShot</title>
+    <link rel="stylesheet" href="styles/popup.css">
+  </head>
+  <body>
+    <main class="popup-shell" aria-labelledby="popup-title">
+      <header class="popup-header">
+        <div class="brand-row">
+          <div class="logo-frame">
+            <img class="icon-mark" src="assets/icons/icon-48.png" alt="" aria-hidden="true">
+          </div>
+          <div id="popup-title" class="brand-name">RedactShot</div>
+        </div>
+      </header>
+
+      <section class="popup-main">
+        <div class="capture-buttons">
+          <button id="captureButton" class="action-card action-capture" type="button">
+            <svg class="action-icon" viewBox="0 0 48 42" fill="none" aria-hidden="true">
+              <rect x="2" y="4" width="44" height="34" rx="4.5" stroke="currentColor" stroke-width="2.8"/>
+              <line x1="2" y1="15" x2="46" y2="15" stroke="currentColor" stroke-width="2.5"/>
+              <circle cx="12" cy="9.5" r="1.6" fill="currentColor"/>
+              <circle cx="18" cy="9.5" r="1.6" fill="currentColor"/>
+              <circle cx="24" cy="9.5" r="1.6" fill="currentColor"/>
+            </svg>
+            <span class="action-label" id="captureLabel">Capture Tab</span>
+          </button>
+          <button id="snipButton" class="action-card action-snip" type="button">
+            <svg class="action-icon" viewBox="0 0 54 54" fill="none" aria-hidden="true">
+              <path d="M4 15V6a2 2 0 0 1 2-2h9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M31 4h9a2 2 0 0 1 2 2v9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4 31v9a2 2 0 0 0 2 2h9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M31 42h9a2 2 0 0 0 2-2v-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <line x1="17" y1="4" x2="27" y2="4" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.5"/>
+              <line x1="42" y1="19" x2="42" y2="27" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.5"/>
+              <line x1="17" y1="42" x2="27" y2="42" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.5"/>
+              <line x1="4" y1="19" x2="4" y2="27" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.5"/>
+              <line x1="47" y1="35" x2="47" y2="49" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="40" y1="42" x2="54" y2="42" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+            <span class="action-label">Snip Region</span>
+          </button>
+        </div>
+
+        <div class="shortcut-row">
+          <svg class="shortcut-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <rect x="2" y="5" width="16" height="12" rx="2.5" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="10" cy="11" r="3" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M7 5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+          <span class="shortcut-label">Capture</span>
+          <span class="shortcut-sep"></span>
+          <kbd>Ctrl+Shift+R</kbd>
+        </div>
+        <div class="shortcut-row">
+          <svg class="shortcut-icon" viewBox="0 0 26 22" fill="none" aria-hidden="true">
+            <path d="M1 7V3a1 1 0 0 1 1-1h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12 2h4a1 1 0 0 1 1 1v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M1 12v4a1 1 0 0 0 1 1h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12 17h4a1 1 0 0 0 1-1v-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="7" y1="2" x2="10" y2="2" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 1.5"/>
+            <line x1="17" y1="8" x2="17" y2="11" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 1.5"/>
+            <line x1="7" y1="17" x2="10" y2="17" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 1.5"/>
+            <line x1="1" y1="8" x2="1" y2="11" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 1.5"/>
+            <line x1="21" y1="13" x2="21" y2="20" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="17.5" y1="16.5" x2="24.5" y2="16.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span class="shortcut-label">Snip</span>
+          <span class="shortcut-sep"></span>
+          <kbd>Ctrl+Shift+S</kbd>
+        </div>
+
+        <div id="status" class="status ready" role="status" aria-live="polite">
+          <span class="status-dot"></span>
+          <span id="statusText">Ready</span>
+        </div>
+      </section>
+
+      <footer class="popup-footer">
+        <svg class="footer-shield" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 3L4 7v4.5c0 4.7 3.4 9.1 8 10.5 4.6-1.4 8-5.8 8-10.5V7l-8-4z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Runs locally – nothing leaves your browser.</span>
+      </footer>
+    </main>
+    <script type="module" src="src/popup.js"></script>
+  </body>
+</html>
