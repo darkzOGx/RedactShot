@@ -1,30 +1,55 @@
-# RedactShot
+<p align="center">
+  <img src="assets/icons/icon-128.png" alt="RedactShot icon" width="96" height="96">
+</p>
 
-Privacy-first screenshot redaction for Chrome.
+<h1 align="center">RedactShot</h1>
 
-RedactShot captures the visible tab, scans the screenshot locally for sensitive text, lets you review or correct every redaction box, then copies or downloads a redacted PNG. It is built as a Manifest V3 Chrome extension with no backend, no API keys, no host permissions, and no runtime CDN dependency.
+<p align="center">
+  Capture a tab, detect secrets on-device, and redact screenshots before sharing.
+</p>
 
-## What works in this MVP
+<p align="center">
+  <em>Pending review on the Chrome Web Store</em>
+  &nbsp;|&nbsp;
+  <a href="PRIVACY.md">Privacy policy</a>
+  &nbsp;|&nbsp;
+  <a href="#install-locally">Developer setup</a>
+</p>
 
-- Capture visible tab via `chrome.tabs.captureVisibleTab()`.
-- Open a review interface after capture.
-- Detect sensitive data using two client-side passes:
-  - Fast DOM text pass using temporary `activeTab` access.
-  - OCR pass using bundled Tesseract.js WASM and bundled English language data.
-- Detect emails, phone numbers, credit cards with Luhn validation, SSNs, API keys, JWTs, GitHub/OpenAI/AWS/Google-style keys, AWS ARNs, IP addresses, and MAC addresses.
-- Optional browser-native FaceDetector pass when Chrome exposes the API. If unavailable, faces can still be redacted manually.
-- Toggle detected items on or off before export.
-- Add manual redaction boxes by dragging on the preview.
-- Export as PNG using Copy or Download PNG.
-- Options page for redaction style, detection categories, and default post-capture action.
+> **Open source.** This is the complete source code for the RedactShot Google Chrome extension, currently pending approval on the Chrome Web Store. You can inspect every line, load it unpacked, or contribute.
 
-## Privacy model
+RedactShot is a Manifest V3 Chrome extension that captures the visible tab, scans the screenshot locally for sensitive text, lets you review or correct every redaction box, then copies or downloads a redacted PNG. It has no backend, no API keys, no host permissions, and no runtime CDN dependency.
 
-All processing happens on-device.
+## Product tour
 
-RedactShot does not send screenshots, OCR text, detections, or settings to a server. It has no backend and requests no host permissions. Captures are kept in extension-local IndexedDB so the review page can load them, then old captures are pruned automatically.
+| Review screen | Options |
+| --- | --- |
+| ![RedactShot review screen](store/screenshot-1-review-1280x800.png) | ![RedactShot options](store/screenshot-2-options-1280x800.png) |
 
-The extension package includes Tesseract.js, WASM core files, and the English OCR language data under `vendor/tesseract/`, so OCR does not fetch from a CDN at runtime. The extension Content Security Policy also restricts extension-page connections to `self`.
+| Popup | Onboarding |
+| --- | --- |
+| ![RedactShot popup](store/screenshot-3-popup-1280x800.png) | ![RedactShot onboarding](store/screenshot-4-onboarding-1280x800.png) |
+
+## Why it exists
+
+Screenshots leak more than people think: emails, keys, tokens, customer data, internal URLs, and metadata all slip into posts, docs, and support chats. RedactShot is a small, inspectable tool designed around one rule: **do the redaction locally before the screenshot leaves your browser.**
+
+## What it detects
+
+- Emails, phone numbers, SSNs, credit cards (with Luhn validation).
+- API keys, JWTs, GitHub/OpenAI/AWS/Google-style secrets, AWS ARNs.
+- IP addresses and MAC addresses.
+- Faces via browser-native `FaceDetector` API (when available).
+- Two-pass detection: fast DOM text scan using temporary `activeTab` access, then OCR via bundled Tesseract.js WASM with bundled English language data.
+- Manual redaction boxes for anything auto-detection misses.
+
+## Privacy and safety
+
+- All processing happens on-device. No screenshots, OCR text, detections, or settings are sent to a server.
+- No backend. No API keys. No analytics. No host permissions.
+- Tesseract.js, WASM cores, and English OCR data are bundled under `vendor/tesseract/` — no CDN fetch at runtime.
+- Extension CSP restricts connections to `self`.
+- Captures are stored in extension-local IndexedDB for the review workflow, then pruned automatically.
 
 ## Permissions
 
@@ -36,13 +61,18 @@ The manifest uses only:
 
 No `host_permissions`. No `<all_urls>`. No `tabs` permission.
 
-Why each permission exists:
-
-- `activeTab`: allows the user-invoked capture and temporary access to the current tab.
-- `scripting`: lets RedactShot run a temporary visible-text collector on the active tab after the user invokes capture.
-- `clipboardWrite`: enables the Copy PNG action from the review screen.
+| Permission | Why |
+| --- | --- |
+| `activeTab` | Allows the user-invoked capture and temporary access to the current tab. |
+| `scripting` | Runs a temporary visible-text collector on the active tab after user invocation. No persistent content script. |
+| `clipboardWrite` | Enables the Copy PNG action from the review screen. |
 
 ## Install locally
+
+```bash
+git clone https://github.com/darkzOGx/RedactShot.git
+cd RedactShot
+```
 
 1. Open `chrome://extensions`.
 2. Enable Developer mode.
@@ -60,31 +90,48 @@ npm run audit:manifest
 
 The detector tests cover OCR-style misreads, unformatted cards, Luhn rejection, secret patterns, IP/MAC detection, split card groups, and category disabling.
 
-## Chrome Web Store package
-
-Use the generated ZIP at the root of the build output:
+## Architecture
 
 ```text
-redactshot-chrome-store-ready.zip
+redactshot/
+  src/           Background worker, detector, OCR, redactor, policy, review, popup, options, settings
+  vendor/        Bundled Tesseract.js WASM + English language data
+  styles/        CSS for popup, options, review, onboarding
+  assets/        Icons and brand images
+  store/         Chrome Web Store listing assets and screenshots
+  tests/         Unit tests for detector, policy, OCR, review UI
+  tools/         Manifest audit script
 ```
 
-Store listing assets are in `store-assets/`:
+## Files that matter
 
-- `icon-128.png`
-- `small-promo-440x280.png`
-- `marquee-1400x560.png`
-- `screenshot-1-review-1280x800.png`
-- `screenshot-2-options-1280x800.png`
-- `screenshot-3-popup-1280x800.png`
-- `screenshot-4-onboarding-1280x800.png`
+- `src/background.js`: Service worker — capture, snip, and tab messaging.
+- `src/detector.js`: Regex-based sensitive data detection with Luhn, pattern, and category logic.
+- `src/ocrWords.js`: Tesseract.js OCR integration for screenshot text extraction.
+- `src/redactor.js`: Canvas-based redaction rendering.
+- `src/redactionPolicy.js`: Policy engine for detection categories and toggles.
+- `src/review.js`: Review screen UI — toggle, add, remove redaction boxes, export.
+- `src/popup.js`: Popup UI for capture and snip actions.
+- `src/options.js`: Options page for redaction style and detection preferences.
 
 ## Known limitations
 
 - OCR quality depends on screenshot scale, font size, contrast, and language. Manual boxes are intentionally part of the workflow because auto-detection can miss data.
 - Face detection uses the browser-native `FaceDetector` API if available. It is not guaranteed in every Chrome environment. Manual boxes cover the fallback.
 - The DOM text pass detects visible page text quickly, but cannot see text inside images, videos, remote canvases, or cross-origin embedded content. OCR is the fallback for those cases.
-- This MVP redacts the visible viewport only. It does not capture full-page scrolling screenshots or screen recordings.
+- This version redacts the visible viewport only. It does not capture full-page scrolling screenshots or screen recordings.
 
-## Why I built this
+## Chrome Web Store
 
-Screenshots leak more than people think: emails, keys, tokens, customer data, internal URLs, and metadata all slip into posts and support chats. RedactShot is a small, inspectable tool designed around one rule: do the redaction locally before the screenshot leaves your browser.
+RedactShot is currently **pending review** on the Chrome Web Store. Once approved, an install link will appear at the top of this README.
+
+Store listing assets live in `store/`:
+
+- `icon-128.png`
+- `small-promo-440x280.png`
+- `marquee-1400x560.png`
+- `screenshot-{1..4}-*.png`
+
+## License
+
+[MIT](LICENSE)
