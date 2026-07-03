@@ -560,6 +560,25 @@ body {
   flex-shrink: 0;
 }
 
+.group-toggle {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.group-toggle:hover {
+  background: var(--panel);
+  color: var(--text);
+}
+
 .group-chevron {
   width: 20px;
   height: 20px;

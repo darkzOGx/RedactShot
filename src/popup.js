@@ -16,10 +16,15 @@ captureButton.addEventListener('click', async () => {
   }
 });
 
-snipButton.addEventListener('click', () => {
+snipButton.addEventListener('click', async () => {
   setBusy(true, 'Select a region...');
-  chrome.runtime.sendMessage({ type: 'SNIP_CAPTURE_TAB' });
-  window.close();
+  try {
+    const response = await chrome.runtime.sendMessage({ type: 'SNIP_CAPTURE_TAB' });
+    if (!response?.ok) throw new Error(response?.error || 'Snip failed.');
+    window.close();
+  } catch (error) {
+    setBusy(false, error?.message || 'Snip failed.', 'error');
+  }
 });
 
 function setBusy(isBusy, message, state = '') {

@@ -410,6 +410,7 @@ function renderGroupHeader(group) {
     ? Math.round(group.items.reduce((sum, b) => sum + (b.confidence || 0), 0) / group.items.length * 100)
     : 0;
   const collapsed = state.collapsedGroups.has(group.type);
+  const allSelected = group.selected === group.total;
 
   const header = document.createElement('div');
   header.className = `group-header ${collapsed ? 'collapsed' : ''}`;
@@ -429,10 +430,22 @@ function renderGroupHeader(group) {
   badge.className = 'group-count-badge';
   badge.textContent = String(group.total);
 
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'group-toggle';
+  toggle.textContent = allSelected ? 'Deselect all' : 'Select all';
+  toggle.title = toggle.textContent;
+  toggle.setAttribute('aria-label', toggle.textContent);
+  toggle.addEventListener('click', (event) => {
+    event.stopPropagation();
+    setGroupSelection(state.boxes, group.type, !allSelected);
+    render();
+  });
+
   const chevron = createChevronSvg();
   chevron.classList.add('group-chevron');
 
-  header.append(icon, info, badge, chevron);
+  header.append(icon, info, badge, toggle, chevron);
   header.addEventListener('click', () => {
     if (collapsed) state.collapsedGroups.delete(group.type);
     else state.collapsedGroups.add(group.type);

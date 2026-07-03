@@ -1,4 +1,7 @@
 import { putCapture } from './sessionStore.js';
+import { computeCropRect, filterDomWordsToRegion } from './snip.js';
+
+let badgeClearTimer = null;
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'install') {
@@ -8,10 +11,10 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
 
 chrome.commands.onCommand.addListener((command) => {
   if (command === 'capture') {
-    captureCurrentTab().catch((error) => console.error('[RedactShot] command capture failed', error));
+    captureCurrentTab().catch((error) => reportCaptureFailure('[RedactShot] command capture failed', error));
   }
   if (command === 'snip') {
-    snipCaptureCurrentTab().catch((error) => console.error('[RedactShot] command snip failed', error));
+    snipCaptureCurrentTab().catch((error) => reportCaptureFailure('[RedactShot] command snip failed', error));
   }
 });
 
@@ -23,9 +26,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
   if (message?.type === 'SNIP_CAPTURE_TAB') {
-    snipCaptureCurrentTab()
-      .then((result) => sendResponse(result ? { ok: true, ...result } : { ok: false, error: 'Selection cancelled.' }))
-      .catch((error) => sendResponse({ ok: false, error: error?.message || String(error) }));
+    preflightActiveTabScript()
+      .then(() => {
+        sendResponse({ ok: true, started: true });
+        snipCaptureCurrentTab().catch((error) => reportCaptureFailure('[RedactShot] detached snip failed', error));
+      })
+      .catch((error) => sendResponse({ ok: false, error: formatPreflightError(error) }));
     return true;
   }
   return false;
@@ -59,32 +65,35 @@ async function snipCaptureCurrentTab() {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   if (!tab || tab.id == null) throw new Error('No active tab is available to capture.');
 
-  const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
-  const domScan = await collectVisibleTextBoxes(tab.id);
-
   const [result] = await chrome.scripting.executeScript({
     target: { tabId: tab.id },
-    func: snipperOverlay,
-    args: [dataUrl]
+    func: snipperOverlay
   });
 
   const snip = result?.result;
   if (!snip) return null;
 
-  const filteredWords = filterDomWordsToRegion(domScan.words || [], snip.region);
+  const region = snip.region;
+  const overlayViewport = snip.viewport;
+  const [domScan, dataUrl] = await Promise.all([
+    collectVisibleTextBoxes(tab.id),
+    chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' })
+  ]);
+  const croppedDataUrl = await cropCapturedDataUrl(dataUrl, region, overlayViewport);
+  const filteredWords = filterDomWordsToRegion(domScan.words || [], region);
 
   const id = crypto.randomUUID();
   await putCapture({
     id,
-    dataUrl: snip.croppedDataUrl,
+    dataUrl: croppedDataUrl,
     createdAt: Date.now(),
     domWords: filteredWords,
     viewport: {
-      width: snip.region.w,
-      height: snip.region.h,
-      devicePixelRatio: domScan.viewport?.devicePixelRatio || 1,
-      scrollX: (domScan.viewport?.scrollX || 0) + snip.region.x,
-      scrollY: (domScan.viewport?.scrollY || 0) + snip.region.y
+      width: region.w,
+      height: region.h,
+      devicePixelRatio: overlayViewport?.devicePixelRatio || 1,
+      scrollX: (overlayViewport?.scrollX || 0) + region.x,
+      scrollY: (overlayViewport?.scrollY || 0) + region.y
     },
     source: {
       tabId: tab.id,
@@ -96,18 +105,90 @@ async function snipCaptureCurrentTab() {
   return { id };
 }
 
-function filterDomWordsToRegion(words, region) {
-  return words
-    .filter((w) => w.x + w.w > region.x && w.x < region.x + region.w && w.y + w.h > region.y && w.y < region.y + region.h)
-    .map((w) => ({
-      ...w,
-      x: w.x - region.x,
-      y: w.y - region.y
-    }));
+async function preflightActiveTabScript() {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (!tab || tab.id == null) throw new Error('No active tab is available to capture.');
+  await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    func: () => true
+  });
 }
 
-function snipperOverlay(screenshotDataUrl) {
+function formatPreflightError(error) {
+  const detail = error?.message || String(error || '');
+  return detail ? `RedactShot can't run on this page. ${detail}` : "RedactShot can't run on this page.";
+}
+
+async function cropCapturedDataUrl(dataUrl, region, viewport) {
+  const blob = dataUrlToBlob(dataUrl);
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const crop = computeCropRect(region, viewport, bitmap.width, bitmap.height);
+    const canvas = new OffscreenCanvas(crop.w, crop.h);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Could not prepare snip canvas.');
+    ctx.drawImage(bitmap, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h);
+    const croppedBlob = await canvas.convertToBlob({ type: 'image/png' });
+    return blobToDataUrl(croppedBlob);
+  } finally {
+    bitmap.close?.();
+  }
+}
+
+function dataUrlToBlob(dataUrl) {
+  const value = String(dataUrl);
+  const commaIndex = value.indexOf(',');
+  const header = commaIndex >= 0 ? value.slice(0, commaIndex) : '';
+  const payload = commaIndex >= 0 ? value.slice(commaIndex + 1) : '';
+  const mime = header.match(/^data:([^;]+);base64$/)?.[1] || 'image/png';
+  const binary = atob(payload || '');
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+async function blobToDataUrl(blob) {
+  const base64 = arrayBufferToBase64(await blob.arrayBuffer());
+  return `data:${blob.type || 'image/png'};base64,${base64}`;
+}
+
+function arrayBufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function reportCaptureFailure(label, error) {
+  console.error(label, error);
+  showFailureBadge(error);
+}
+
+function showFailureBadge(error) {
+  const message = error?.message || String(error || 'Capture failed.');
+  clearTimeout(badgeClearTimer);
+  safeAction(chrome.action.setBadgeText({ text: '!' }));
+  safeAction(chrome.action.setBadgeBackgroundColor({ color: '#E5484D' }));
+  safeAction(chrome.action.setTitle({ title: `RedactShot: ${message}` }));
+  badgeClearTimer = setTimeout(() => {
+    safeAction(chrome.action.setBadgeText({ text: '' }));
+    safeAction(chrome.action.setBadgeBackgroundColor({ color: [0, 0, 0, 0] }));
+    safeAction(chrome.action.setTitle({ title: 'RedactShot' }));
+  }, 5000);
+}
+
+function safeAction(actionPromise) {
+  Promise.resolve(actionPromise).catch(() => {});
+}
+
+function snipperOverlay() {
   return new Promise((resolve) => {
+    const previous = window.__redactshotSnipActive;
+    if (previous && typeof previous.cancel === 'function') previous.cancel();
+
     const container = document.createElement('div');
     Object.assign(container.style, {
       position: 'fixed',
@@ -115,10 +196,7 @@ function snipperOverlay(screenshotDataUrl) {
       zIndex: '2147483647',
       cursor: 'crosshair',
       userSelect: 'none',
-      WebkitUserSelect: 'none',
-      backgroundImage: `url("${screenshotDataUrl}")`,
-      backgroundSize: '100% 100%',
-      backgroundRepeat: 'no-repeat'
+      WebkitUserSelect: 'none'
     });
 
     const tint = document.createElement('div');
@@ -177,36 +255,87 @@ function snipperOverlay(screenshotDataUrl) {
     document.documentElement.append(container);
 
     let start = null;
+    let activePointerId = null;
+    let settled = false;
+    const scrollOptions = { passive: false, capture: true };
+    const active = { cancel: () => finish(null) };
+    window.__redactshotSnipActive = active;
 
     function cleanup() {
-      container.remove();
+      releasePointer();
+      container.removeEventListener('pointerdown', onPointerDown);
+      container.removeEventListener('pointermove', onPointerMove);
+      container.removeEventListener('pointerup', onPointerUp);
+      container.removeEventListener('pointercancel', onPointerCancel);
       document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('wheel', preventScroll, scrollOptions);
+      document.removeEventListener('touchmove', preventScroll, scrollOptions);
+      if (window.__redactshotSnipActive === active) delete window.__redactshotSnipActive;
+      container.remove();
+    }
+
+    function finish(value) {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(value);
+    }
+
+    function finishSelection(region) {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          resolve({
+            region,
+            viewport: {
+              width: window.innerWidth,
+              height: window.innerHeight,
+              devicePixelRatio: window.devicePixelRatio || 1,
+              scrollX: window.scrollX,
+              scrollY: window.scrollY
+            }
+          });
+        });
+      });
+    }
+
+    function preventScroll(e) {
+      e.preventDefault();
+      e.stopPropagation();
     }
 
     function onKeyDown(e) {
+      const scrollKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Spacebar', 'PageUp', 'PageDown', 'Home', 'End'];
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        cleanup();
-        resolve(null);
+        finish(null);
+        return;
+      }
+      if (scrollKeys.includes(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
       }
     }
-    document.addEventListener('keydown', onKeyDown, true);
 
-    container.addEventListener('pointerdown', (e) => {
+    function onPointerDown(e) {
       e.preventDefault();
       e.stopPropagation();
+      activePointerId = e.pointerId;
       container.setPointerCapture(e.pointerId);
-      start = { x: e.clientX, y: e.clientY };
+      start = pointFromEvent(e);
       tint.style.opacity = '0';
       hint.style.display = 'none';
       sel.style.display = 'block';
       dims.style.display = 'block';
-    });
+    }
 
-    container.addEventListener('pointermove', (e) => {
+    function onPointerMove(e) {
       if (!start) return;
-      const rect = normRect(start.x, start.y, e.clientX, e.clientY);
+      const point = pointFromEvent(e);
+      const rect = normRect(start.x, start.y, point.x, point.y);
       Object.assign(sel.style, {
         left: `${rect.x}px`,
         top: `${rect.y}px`,
@@ -218,42 +347,43 @@ function snipperOverlay(screenshotDataUrl) {
         left: `${rect.x}px`,
         top: `${rect.y + rect.h + 8}px`
       });
-    });
+    }
 
-    container.addEventListener('pointerup', (e) => {
+    function onPointerUp(e) {
       if (!start) return;
-      const rect = normRect(start.x, start.y, e.clientX, e.clientY);
+      const point = pointFromEvent(e);
+      const rect = normRect(start.x, start.y, point.x, point.y);
       start = null;
-      cleanup();
+      releasePointer();
 
       if (rect.w < 10 || rect.h < 10) {
-        resolve(null);
+        finish(null);
         return;
       }
 
-      const img = new Image();
-      img.onload = () => {
-        const sx = img.naturalWidth / window.innerWidth;
-        const sy = img.naturalHeight / window.innerHeight;
-        const cx = Math.round(rect.x * sx);
-        const cy = Math.round(rect.y * sy);
-        const cw = Math.round(rect.w * sx);
-        const ch = Math.round(rect.h * sy);
+      finishSelection(rect);
+    }
 
-        const canvas = document.createElement('canvas');
-        canvas.width = cw;
-        canvas.height = ch;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, cx, cy, cw, ch, 0, 0, cw, ch);
+    function onPointerCancel() {
+      start = null;
+      releasePointer();
+      finish(null);
+    }
 
-        resolve({
-          croppedDataUrl: canvas.toDataURL('image/png'),
-          region: rect
-        });
+    function releasePointer() {
+      if (activePointerId == null) return;
+      try {
+        container.releasePointerCapture(activePointerId);
+      } catch (_error) {}
+      activePointerId = null;
+    }
+
+    function pointFromEvent(e) {
+      return {
+        x: clamp(e.clientX, 0, window.innerWidth),
+        y: clamp(e.clientY, 0, window.innerHeight)
       };
-      img.onerror = () => resolve(null);
-      img.src = screenshotDataUrl;
-    });
+    }
 
     function normRect(x1, y1, x2, y2) {
       return {
@@ -263,6 +393,18 @@ function snipperOverlay(screenshotDataUrl) {
         h: Math.abs(y2 - y1)
       };
     }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    container.addEventListener('pointerdown', onPointerDown);
+    container.addEventListener('pointermove', onPointerMove);
+    container.addEventListener('pointerup', onPointerUp);
+    container.addEventListener('pointercancel', onPointerCancel);
+    document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('wheel', preventScroll, scrollOptions);
+    document.addEventListener('touchmove', preventScroll, scrollOptions);
   });
 }
 

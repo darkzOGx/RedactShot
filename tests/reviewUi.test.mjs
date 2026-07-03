@@ -13,12 +13,16 @@ assert.ok(
   'DOM scan should use the same safety fallbacks as OCR scan'
 );
 assert.ok(
-  reviewJs.includes('buildTypeGroups') && reviewJs.includes('detected-group-header'),
+  reviewJs.includes('buildTypeGroups') && reviewJs.includes('group-header'),
   'review UI should render detected-item group controls'
 );
 assert.ok(
-  /\.detected-group-header\b/.test(css),
+  /\.group-header\b/.test(css),
   'review UI should style detected-item group controls'
+);
+assert.ok(
+  /setGroupSelection\(/.test(reviewJs),
+  'review UI should wire group selection controls'
 );
 
 console.log('review UI tests passed');
