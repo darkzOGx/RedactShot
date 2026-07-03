@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RedactShot Tall E2E Fixture</title>
+    <style>
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: #f7f8fb;
+        color: #172033;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        padding: 16px 40px;
+        background: #172033;
+        color: white;
+        font-weight: 700;
+      }
+      main {
+        width: 760px;
+        margin: 32px auto 120px;
+        padding: 32px;
+        background: white;
+        border: 1px solid #d6dbe7;
+      }
+      h1 {
+        margin: 0 0 20px;
+        font-size: 28px;
+      }
+      .record {
+        margin: 16px 0;
+        font-size: 18px;
+        line-height: 1.6;
+      }
+      #filler p {
+        margin: 38px 0;
+        line-height: 1.7;
+      }
+    </style>
+  </head>
+  <body>
+    <header>Sticky account header</header>
+    <main>
+      <h1>Customer payment handoff</h1>
+      <p class="record">Email: test.user@example.com</p>
+      <p class="record">Card: 4242 4242 4242 4242</p>
+      <p class="record">API key: sk_live_51Habc123fakefakefake</p>
+      <p class="record">Phone: (312) 555-0198</p>
+      <section id="filler" aria-label="Long page filler"></section>
+    </main>
+    <script>
+      const filler = document.getElementById('filler');
+      for (let i = 1; i <= 70; i += 1) {
+        const p = document.createElement('p');
+        p.textContent = `Filler paragraph ${i}. This line makes the page tall enough for stitched full-page capture.`;
+        filler.appendChild(p);
+      }
+    </script>
+  </body>
+</html>

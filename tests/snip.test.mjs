@@ -8,6 +8,10 @@ assert.equal(
   false,
   'background service worker must not use fetch (CSP connect-src self blocks data: URLs and the worker must stay network-silent)'
 );
+assert.ok(
+  backgroundJs.includes('__redactshotTest'),
+  'background service worker should expose the SW-only e2e test hook'
+);
 
 assert.deepEqual(
   computeCropRect(

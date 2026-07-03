@@ -667,3 +667,6 @@ function pageTextCollector() {
     return rect.right >= 0 && rect.bottom >= 0 && rect.left <= window.innerWidth && rect.top <= window.innerHeight;
   }
 }
+
+// Test harness hook: only the extension service worker can read this global; web pages cannot reach SW globals.
+self.__redactshotTest = { captureCurrentTab, snipCaptureCurrentTab, captureFullPage };
