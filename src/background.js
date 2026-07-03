@@ -1,4 +1,5 @@
 import { putCapture } from './sessionStore.js';
+import { dedupeWords, maxCapturedCssHeight, planScrollSteps } from './fullPage.js';
 import { computeCropRect, filterDomWordsToRegion } from './snip.js';
 
 let badgeClearTimer = null;
@@ -21,6 +22,12 @@ chrome.commands.onCommand.addListener((command) => {
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === 'CAPTURE_CURRENT_TAB') {
     captureCurrentTab()
+      .then((result) => sendResponse({ ok: true, ...result }))
+      .catch((error) => sendResponse({ ok: false, error: error?.message || String(error) }));
+    return true;
+  }
+  if (message?.type === 'CAPTURE_FULL_PAGE') {
+    captureFullPage()
       .then((result) => sendResponse({ ok: true, ...result }))
       .catch((error) => sendResponse({ ok: false, error: error?.message || String(error) }));
     return true;
@@ -51,6 +58,63 @@ async function captureCurrentTab() {
     createdAt: Date.now(),
     domWords: domScan.words,
     viewport: domScan.viewport,
+    source: {
+      tabId: tab.id,
+      windowId: tab.windowId
+    }
+  });
+
+  await chrome.tabs.create({ url: chrome.runtime.getURL(`review.html?id=${encodeURIComponent(id)}`) });
+  return { id };
+}
+
+async function captureFullPage() {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (!tab || tab.id == null) throw new Error('No active tab is available to capture.');
+
+  const probe = await probeFullPage(tab.id);
+  const cap = Math.max(probe.innerHeight, maxCapturedCssHeight(probe.innerWidth, probe.dpr));
+  const steps = planScrollSteps(probe.totalHeight, probe.innerHeight, cap);
+  const truncated = cap < probe.totalHeight;
+  const segments = [];
+
+  try {
+    for (let i = 0; i < steps.length; i += 1) {
+      const step = await scrollFullPageStep(tab.id, steps[i], i > 0);
+      await delay(600);
+      const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
+      const domScan = await collectVisibleTextBoxes(tab.id);
+      const scrollY = step.scrollY;
+      const words = (domScan.words || []).map((word) => ({ ...word, y: word.y + scrollY }));
+      segments.push({ dataUrl, scrollY, words });
+    }
+  } finally {
+    await cleanupFullPageCapture(tab.id, probe.originalScrollY).catch((error) => console.warn('[RedactShot] full-page cleanup skipped', error));
+  }
+
+  if (!segments.length) throw new Error('No full-page segments were captured.');
+  const lastStep = steps[steps.length - 1] || 0;
+  const capturedCssHeight = Math.min(probe.totalHeight, cap, lastStep + probe.innerHeight);
+  const dataUrl = await stitchFullPageSegments(segments, probe, capturedCssHeight);
+  const domWords = dedupeWords(segments.flatMap((segment) => segment.words));
+
+  const id = crypto.randomUUID();
+  await putCapture({
+    id,
+    dataUrl,
+    createdAt: Date.now(),
+    domWords,
+    viewport: {
+      width: probe.innerWidth,
+      height: capturedCssHeight,
+      devicePixelRatio: probe.dpr,
+      scrollX: 0,
+      scrollY: 0
+    },
+    meta: {
+      fullPage: true,
+      truncated
+    },
     source: {
       tabId: tab.id,
       windowId: tab.windowId
@@ -103,6 +167,98 @@ async function snipCaptureCurrentTab() {
 
   await chrome.tabs.create({ url: chrome.runtime.getURL(`review.html?id=${encodeURIComponent(id)}`) });
   return { id };
+}
+
+async function probeFullPage(tabId) {
+  const [result] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: fullPageProbe
+  });
+  return result?.result;
+}
+
+async function scrollFullPageStep(tabId, y, hideTagged) {
+  const [result] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: fullPageScrollStep,
+    args: [y, hideTagged]
+  });
+  return result?.result || { scrollY: y };
+}
+
+async function cleanupFullPageCapture(tabId, originalScrollY) {
+  await chrome.scripting.executeScript({
+    target: { tabId },
+    func: fullPageCleanup,
+    args: [originalScrollY]
+  });
+}
+
+async function stitchFullPageSegments(segments, probe, capturedCssHeight) {
+  const [firstSegment, ...remainingSegments] = segments;
+  if (!firstSegment) throw new Error('No full-page bitmaps were decoded.');
+  const firstBitmap = await createImageBitmap(dataUrlToBlob(firstSegment.dataUrl));
+  try {
+    const scale = firstBitmap.width / probe.innerWidth;
+    const canvas = new OffscreenCanvas(firstBitmap.width, Math.round(capturedCssHeight * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Could not prepare full-page canvas.');
+    ctx.drawImage(firstBitmap, 0, Math.round(firstSegment.scrollY * scale));
+    for (const segment of remainingSegments) {
+      let bitmap;
+      try {
+        bitmap = await createImageBitmap(dataUrlToBlob(segment.dataUrl));
+        ctx.drawImage(bitmap, 0, Math.round(segment.scrollY * scale));
+      } finally {
+        bitmap?.close?.();
+      }
+    }
+    const blob = await canvas.convertToBlob({ type: 'image/png' });
+    return blobToDataUrl(blob);
+  } finally {
+    firstBitmap.close?.();
+  }
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function fullPageProbe() {
+  return {
+    innerWidth: window.innerWidth,
+    innerHeight: window.innerHeight,
+    dpr: window.devicePixelRatio || 1,
+    originalScrollY: window.scrollY,
+    totalHeight: Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0)
+  };
+}
+
+function fullPageScrollStep(y, hideTagged) {
+  const attr = 'data-redactshot-hidden';
+  if (hideTagged) {
+    document.querySelectorAll(`[${attr}]`).forEach((element) => { element.style.visibility = 'hidden'; });
+  } else {
+    const elements = document.querySelectorAll('*');
+    const limit = Math.min(elements.length, 4000);
+    for (let i = 0; i < limit; i += 1) {
+      const element = elements[i];
+      if (element === document.documentElement) continue;
+      const position = getComputedStyle(element).position;
+      if (position === 'fixed' || position === 'sticky') element.setAttribute(attr, '1');
+    }
+  }
+  window.scrollTo({ top: y, left: 0, behavior: 'instant' });
+  return { scrollY: window.scrollY };
+}
+
+function fullPageCleanup(originalScrollY) {
+  const attr = 'data-redactshot-hidden';
+  document.querySelectorAll(`[${attr}]`).forEach((element) => {
+    element.style.visibility = '';
+    element.removeAttribute(attr);
+  });
+  window.scrollTo({ top: originalScrollY, left: 0, behavior: 'instant' });
 }
 
 async function preflightActiveTabScript() {

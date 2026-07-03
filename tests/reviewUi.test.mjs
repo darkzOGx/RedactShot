@@ -33,5 +33,9 @@ assert.ok(
   /\.resize-handle\b/.test(css),
   'review UI should style resize handles'
 );
+assert.ok(
+  reviewJs.includes('meta?.truncated') || reviewJs.includes('meta && state.capture.meta.truncated'),
+  'review UI should surface truncated full-page captures'
+);
 
 console.log('review UI tests passed');

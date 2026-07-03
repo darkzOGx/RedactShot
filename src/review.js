@@ -136,6 +136,9 @@ async function init() {
   const domBoxes = detectDomWords();
   mergeBoxes(domBoxes);
   render();
+  if (state.capture.meta?.truncated) {
+    showToast('Page was longer than the capture limit; the top portion was captured.');
+  }
 
   await runAsyncScans();
   populateCategoryFilter();
@@ -167,18 +170,31 @@ function mapDomWordsToImage(words) {
 
 async function runAsyncScans() {
   const tasks = [];
-  if (state.settings.ocrEnabled !== false) tasks.push(runOcrScan());
+  const ocrTooLarge = state.settings.ocrEnabled !== false && isImageTooLargeForOcr();
+  if (ocrTooLarge) {
+    setOcrTooLargeStatus();
+  } else if (state.settings.ocrEnabled !== false) {
+    tasks.push(runOcrScan());
+  }
   if (state.settings.categories.faces !== false) tasks.push(runFaceScan());
   if (!tasks.length) {
-    setScanStatus('Ready', 'Manual review enabled.');
+    if (!ocrTooLarge) setScanStatus('Ready', 'Manual review enabled.');
     return;
   }
   await Promise.allSettled(tasks);
+  if (ocrTooLarge) {
+    setOcrTooLargeStatus();
+    return;
+  }
   const selected = state.boxes.filter((box) => box.selected !== false).length;
   setScanStatus('Ready', `${selected} items selected.`);
 }
 
 async function runOcrScan() {
+  if (isImageTooLargeForOcr()) {
+    setOcrTooLargeStatus();
+    return;
+  }
   if (!window.Tesseract?.createWorker) {
     setScanStatus('OCR skipped', 'Tesseract runtime unavailable.', false);
     return;
@@ -218,6 +234,14 @@ async function runOcrScan() {
   } finally {
     if (worker) await worker.terminate().catch(() => {});
   }
+}
+
+function isImageTooLargeForOcr() {
+  return state.image && state.image.naturalWidth * state.image.naturalHeight > 30_000_000;
+}
+
+function setOcrTooLargeStatus() {
+  setScanStatus('OCR skipped', 'Image too large for OCR; DOM scan and manual boxes are available.', false);
 }
 
 async function runFaceScan() {
