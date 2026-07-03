@@ -1,13 +1,15 @@
-import { ACTION_DEFS, CATEGORY_DEFS, loadSettings, saveSettings } from './settings.js';
+import { ACTION_DEFS, CATEGORY_DEFS, OCR_LANGUAGE_DEFS, loadSettings, saveSettings } from './settings.js';
 
 let settings = loadSettings();
 const categoryList = document.getElementById('categoryList');
 const actionSelect = document.getElementById('actionSelect');
+const ocrLanguageSelect = document.getElementById('ocrLanguageSelect');
 const saveState = document.getElementById('saveState');
 
 renderStyleSegments();
 renderCategories();
 renderActions();
+renderOcrLanguages();
 
 function renderStyleSegments() {
   document.querySelectorAll('[data-style]').forEach((button) => {
@@ -59,6 +61,24 @@ function renderActions() {
       settings.defaultAction = action.key;
       persist();
       renderActions();
+    });
+    return row;
+  }));
+}
+
+function renderOcrLanguages() {
+  ocrLanguageSelect.replaceChildren(...OCR_LANGUAGE_DEFS.map((language) => {
+    const row = document.createElement('button');
+    const selected = language.key === settings.ocrLanguage;
+    row.className = `action-row ${selected ? 'selected' : ''}`.trim();
+    row.type = 'button';
+    row.role = 'radio';
+    row.setAttribute('aria-checked', String(selected));
+    row.innerHTML = `<span>${escapeHtml(language.label)}</span><span>${selected ? '✓' : ''}</span>`;
+    row.addEventListener('click', () => {
+      settings.ocrLanguage = language.key;
+      persist();
+      renderOcrLanguages();
     });
     return row;
   }));

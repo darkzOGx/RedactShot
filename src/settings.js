@@ -11,7 +11,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     macs: true,
     faces: true
   },
-  ocrEnabled: true
+  ocrEnabled: true,
+  ocrLanguage: 'eng'
 });
 
 const SETTINGS_KEY = 'redactshot.settings.v1';
@@ -58,4 +59,12 @@ export const ACTION_DEFS = Object.freeze([
   { key: 'review', label: 'Open review screen', icon: '◉' },
   { key: 'copy', label: 'Copy image', icon: '▣' },
   { key: 'download', label: 'Download PNG', icon: '⇩' }
+]);
+
+export const OCR_LANGUAGE_DEFS = Object.freeze([
+  { key: 'eng', label: 'English' },
+  { key: 'eng+spa', label: 'English + Spanish' },
+  { key: 'eng+fra', label: 'English + French' },
+  { key: 'eng+deu', label: 'English + German' },
+  { key: 'eng+por', label: 'English + Portuguese' }
 ]);

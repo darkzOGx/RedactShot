@@ -83,6 +83,7 @@ addBoxButton.addEventListener('click', () => {
   state.addMode = !state.addMode;
   addBoxButton.classList.toggle('active', state.addMode);
   addBoxButton.textContent = state.addMode ? 'Drag on Preview' : '+ Add Box';
+  renderOverlay();
   showToast(state.addMode ? 'Drag over the preview to add a manual box.' : 'Manual add mode off.');
 });
 
@@ -186,7 +187,7 @@ async function runOcrScan() {
   let worker;
   try {
     const local = (path) => chrome.runtime.getURL(path);
-    worker = await window.Tesseract.createWorker('eng', 1, {
+    worker = await window.Tesseract.createWorker(state.settings.ocrLanguage || 'eng', 1, {
       workerPath: local('vendor/tesseract/worker.min.js'),
       corePath: local('vendor/tesseract/core/'),
       langPath: local('vendor/tesseract/lang/'),
@@ -343,7 +344,7 @@ function renderOverlay() {
   for (const box of state.boxes) {
     const el = document.createElement('button');
     el.type = 'button';
-    el.className = `box-overlay ${box.type === 'MANUAL' ? 'manual' : ''} ${box.selected === false ? 'excluded' : ''}`.trim();
+    el.className = `box-overlay ${box.type === 'MANUAL' ? 'manual' : ''} ${box.selected === false ? 'excluded' : ''} ${state.addMode ? 'manipulation-disabled' : ''}`.trim();
     el.style.left = `${box.x * sx}px`;
     el.style.top = `${box.y * sy}px`;
     el.style.width = `${box.w * sx}px`;
@@ -352,14 +353,143 @@ function renderOverlay() {
     const tag = document.createElement('span');
     tag.className = 'box-tag';
     tag.textContent = formatTypeLabel(box.type);
-    el.append(tag);
+    el.append(tag, ...createResizeHandles());
+
+    let suppressClick = false;
+    el.addEventListener('pointerdown', (event) => {
+      onBoxPointerDown(event, box, el, () => { suppressClick = true; });
+    });
     el.addEventListener('click', (event) => {
       event.stopPropagation();
+      if (suppressClick) {
+        suppressClick = false;
+        return;
+      }
+      if (state.addMode) return;
       box.selected = box.selected === false;
       render();
     });
     overlay.append(el);
   }
+}
+
+function createResizeHandles() {
+  return ['nw', 'ne', 'sw', 'se'].map((corner) => {
+    const handle = document.createElement('span');
+    handle.className = `resize-handle ${corner}`;
+    handle.dataset.handle = corner;
+    handle.setAttribute('aria-hidden', 'true');
+    return handle;
+  });
+}
+
+function onBoxPointerDown(event, box, el, suppressClick) {
+  if (state.addMode || !state.image || event.button !== 0) return;
+  event.preventDefault();
+  event.stopPropagation();
+
+  const handle = event.target instanceof Element ? event.target.closest('.resize-handle') : null;
+  const mode = handle?.dataset.handle || 'move';
+  const startClient = { x: event.clientX, y: event.clientY };
+  const startPoint = eventToImagePoint(event);
+  const startBox = { x: box.x, y: box.y, w: box.w, h: box.h };
+  let dragged = false;
+
+  el.setPointerCapture(event.pointerId);
+  el.addEventListener('pointermove', onMove);
+  el.addEventListener('pointerup', onUp);
+  el.addEventListener('pointercancel', onCancel);
+
+  function onMove(moveEvent) {
+    moveEvent.preventDefault();
+    moveEvent.stopPropagation();
+    if (!dragged && pointerTravel(startClient, moveEvent) < 4) return;
+    dragged = true;
+    applyPointerEdit(moveEvent);
+  }
+
+  function onUp(upEvent) {
+    upEvent.preventDefault();
+    upEvent.stopPropagation();
+    cleanup(upEvent.pointerId);
+    if (!dragged && pointerTravel(startClient, upEvent) < 4) {
+      suppressClick();
+      box.selected = box.selected === false;
+      render();
+      return;
+    }
+    suppressClick();
+    applyPointerEdit(upEvent);
+    render();
+  }
+
+  function onCancel(cancelEvent) {
+    cancelEvent.preventDefault();
+    cancelEvent.stopPropagation();
+    cleanup(cancelEvent.pointerId);
+    suppressClick();
+    if (dragged) {
+      Object.assign(box, startBox);
+      render();
+    }
+  }
+
+  function applyPointerEdit(pointerEvent) {
+    const point = eventToImagePoint(pointerEvent);
+    const nextBox = mode === 'move'
+      ? moveBoxFromPointer(startBox, startPoint, point)
+      : resizeBoxFromHandle(startBox, mode, point);
+    Object.assign(box, nextBox);
+    updateBoxElement(el, box);
+  }
+
+  function cleanup(pointerId) {
+    el.removeEventListener('pointermove', onMove);
+    el.removeEventListener('pointerup', onUp);
+    el.removeEventListener('pointercancel', onCancel);
+    try {
+      el.releasePointerCapture(pointerId);
+    } catch (_error) {}
+  }
+}
+
+function pointerTravel(startClient, event) {
+  return Math.hypot(event.clientX - startClient.x, event.clientY - startClient.y);
+}
+
+function moveBoxFromPointer(startBox, startPoint, point) {
+  const maxX = Math.max(0, state.image.naturalWidth - startBox.w);
+  const maxY = Math.max(0, state.image.naturalHeight - startBox.h);
+  return {
+    ...startBox,
+    x: clamp(startBox.x + point.x - startPoint.x, 0, maxX),
+    y: clamp(startBox.y + point.y - startPoint.y, 0, maxY)
+  };
+}
+
+function resizeBoxFromHandle(startBox, handle, point) {
+  const minSize = 8;
+  let left = startBox.x;
+  let top = startBox.y;
+  let right = startBox.x + startBox.w;
+  let bottom = startBox.y + startBox.h;
+
+  if (handle.includes('w')) left = clamp(point.x, 0, right - minSize);
+  if (handle.includes('e')) right = clamp(point.x, left + minSize, state.image.naturalWidth);
+  if (handle.includes('n')) top = clamp(point.y, 0, bottom - minSize);
+  if (handle.includes('s')) bottom = clamp(point.y, top + minSize, state.image.naturalHeight);
+
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+function updateBoxElement(el, box) {
+  const display = imageBoxToDisplayBox(box);
+  Object.assign(el.style, {
+    left: `${display.x}px`,
+    top: `${display.y}px`,
+    width: `${display.w}px`,
+    height: `${display.h}px`
+  });
 }
 
 function getFilteredBoxes() {

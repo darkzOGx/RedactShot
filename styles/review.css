@@ -377,12 +377,60 @@ body {
   background: transparent;
   pointer-events: auto;
   padding: 0;
-  cursor: pointer;
+  cursor: move;
 }
 
 .box-overlay:hover {
   border-width: 2px;
   background: rgba(61,220,132,.06);
+}
+
+.box-overlay.manipulation-disabled {
+  pointer-events: none;
+}
+
+.resize-handle {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  display: none;
+  border: 1px solid var(--green);
+  border-radius: 2px;
+  background: var(--panel);
+  pointer-events: auto;
+}
+
+.box-overlay:hover .resize-handle,
+.box-overlay:focus-visible .resize-handle {
+  display: block;
+}
+
+.resize-handle.nw {
+  top: -5px;
+  left: -5px;
+  cursor: nwse-resize;
+}
+
+.resize-handle.ne {
+  top: -5px;
+  right: -5px;
+  cursor: nesw-resize;
+}
+
+.resize-handle.sw {
+  bottom: -5px;
+  left: -5px;
+  cursor: nesw-resize;
+}
+
+.resize-handle.se {
+  right: -5px;
+  bottom: -5px;
+  cursor: nwse-resize;
+}
+
+.box-overlay.excluded .resize-handle {
+  border-color: var(--muted-2);
 }
 
 .box-overlay.excluded {

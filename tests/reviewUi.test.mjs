@@ -25,4 +25,13 @@ assert.ok(
   'review UI should wire group selection controls'
 );
 
+assert.ok(
+  reviewJs.includes('resize-handle'),
+  'review UI should render resize handles'
+);
+assert.ok(
+  /\.resize-handle\b/.test(css),
+  'review UI should style resize handles'
+);
+
 console.log('review UI tests passed');

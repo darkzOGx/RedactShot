@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Privacy-first screenshot redaction Chrome extension.",
   "scripts": {
-    "test": "node tests/detector.test.mjs && node tests/leakRegression.test.mjs && node tests/ocrWords.test.mjs && node tests/redactionPolicy.test.mjs && node tests/reviewGroups.test.mjs && node tests/reviewUi.test.mjs && node tests/snip.test.mjs && node chromeReadySmoke.test.mjs",
+    "test": "node tests/detector.test.mjs && node tests/leakRegression.test.mjs && node tests/ocrWords.test.mjs && node tests/redactionPolicy.test.mjs && node tests/reviewGroups.test.mjs && node tests/reviewUi.test.mjs && node tests/settings.test.mjs && node tests/snip.test.mjs && node chromeReadySmoke.test.mjs",
     "audit:manifest": "node tools/audit-manifest.mjs",
     "package": "node tools/package.mjs"
   },
